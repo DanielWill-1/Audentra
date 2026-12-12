@@ -1014,6 +1014,9 @@ def test_activity_filters_render_database_rows_and_remove_only_history(
     assert b"Patient intake" in page.content
     assert f"/filledtemplates?record={RECORD_ID}".encode() in page.content
     assert b"Remove from activity" in page.content
+    # Filters use UTC days, so shell.js must not rewrite these times to browser-local time.
+    assert b"2026-10-17 10:00:00 UTC" in page.content
+    assert b"data-local-datetime" not in page.content
 
     with patch.object(activity_services, "remove_activity_event", return_value=True) as remove:
         response = authenticated_client.post(

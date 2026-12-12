@@ -10,6 +10,39 @@ from apps.templates_app.models import Template
 from apps.voice.models import FilledTemplate
 from apps.voice.selectors import _filled_data
 
+SUBMISSION_CONFLICT = (
+    "This form session was already saved with different values. "
+    "Your current entries are still here; start a new form to save them separately."
+)
+
+
+def _same_json(left: Any, right: Any) -> bool:
+    """Compare JSON values without Python's False == 0 and True == 1 equivalence."""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return left is right
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(
+            _same_json(value, right[key]) for key, value in left.items()
+        )
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(map(_same_json, left, right))
+    return bool(left == right)
+
+
+def _is_same_submission(
+    existing: FilledTemplate,
+    template_id: UUID | None,
+    template_name: str,
+    form_data: dict[str, Any],
+) -> bool:
+    # Deleting a template clears template_id on its saved forms, so a null stored ID
+    # cannot prove that a retry naming a template refers to the original one.
+    if existing.template_id != template_id:
+        return False
+    if template_id is None and existing.template_name != template_name:
+        return False
+    return _same_json(existing.form_data, form_data)
+
 
 def save_filled(
     user: SupabaseUser,
@@ -43,19 +76,9 @@ def save_filled(
                 .first()
             )
             if existing is not None:
-                same_template = existing.template_id == template_id
-                if template_id is not None and existing.template_id is None:
-                    same_template = True
-                if template_id is None:
-                    same_template = (
-                        existing.template_id is None and existing.template_name == normalized_name
-                    )
-                if same_template and existing.form_data == form_data:
+                if _is_same_submission(existing, template_id, normalized_name, form_data):
                     return _filled_data(existing)
-                raise ValueError(
-                    "This form session was already saved with different values. "
-                    "Your current entries are still here; start a new form to save them separately."
-                )
+                raise ValueError(SUBMISSION_CONFLICT)
 
         if template_id is not None:
             template = Template.objects.using("supabase").filter(id=template_id).first()
@@ -84,18 +107,8 @@ def save_filled(
             )
             if existing is None:
                 raise
-            same_template = existing.template_id == template_id or (
-                template_id is not None and existing.template_id is None
-            )
-            if template_id is None:
-                same_template = (
-                    existing.template_id is None and existing.template_name == template_name.strip()
-                )
-            if not same_template or existing.form_data != form_data:
-                raise ValueError(
-                    "This form session was already saved with different values. "
-                    "Your current entries are still here; start a new form to save them separately."
-                ) from conflict
+            if not _is_same_submission(existing, template_id, template_name.strip(), form_data):
+                raise ValueError(SUBMISSION_CONFLICT) from conflict
             row = existing
         return _filled_data(row)
 
