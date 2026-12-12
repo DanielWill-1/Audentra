@@ -1,13 +1,13 @@
 import base64
 from collections.abc import Iterator
-from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 from uuid import UUID
 
+import httpx
 import pytest
 from apps.accounts.principals import SupabaseUser
 from apps.api.consent import CLOUD_AI_CONSENT_POLICY_VERSION
-from apps.speech.backends import google, mock
+from apps.speech.backends import groq, mock
 from apps.speech.services import (
     AudioInputError,
     TextInputError,
@@ -18,12 +18,8 @@ from apps.speech.services import (
 )
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, override_settings
-from google.api_core import exceptions as google_exceptions
-from google.cloud import speech_v1
 
 from tests.reference_contracts import (
-    mounted_stt_request,
-    mounted_transcript,
     mounted_tts_request,
     mounted_tts_success,
 )
@@ -84,86 +80,30 @@ def test_mock_transcription_is_deterministic_and_empty_provider_result_falls_bac
 
 
 @pytest.mark.parametrize(
-    ("mime_type", "encoding", "sample_rate"),
+    ("mime_type", "filename", "sent_mime"),
     [
-        ("audio/wav", "LINEAR16", 16000),
-        ("audio/x-wav", "LINEAR16", 16000),
-        ("audio/webm", "WEBM_OPUS", 48000),
-        ("audio/ogg", "OGG_OPUS", 48000),
-        ("audio/mp3", "MP3", None),
-        ("audio/mpeg", "MP3", None),
-        ("audio/flac", "FLAC", None),
-        ("audio/unknown", "ENCODING_UNSPECIFIED", None),
+        ("audio/wav", "recording.wav", "audio/wav"),
+        ("audio/webm;codecs=opus", "recording.webm", "audio/webm"),
+        ("audio/ogg;codecs=opus", "recording.ogg", "audio/ogg"),
+        ("audio/mp4", "recording.mp4", "audio/mp4"),
     ],
 )
-def test_google_stt_request_preserves_mounted_route_configuration(
-    mime_type: str, encoding: str, sample_rate: int | None
+def test_groq_stt_sends_normalized_recording(
+    mime_type: str, filename: str, sent_mime: str
 ) -> None:
-    response = speech_v1.RecognizeResponse(
-        results=[
-            speech_v1.SpeechRecognitionResult(
-                alternatives=[speech_v1.SpeechRecognitionAlternative(transcript="one")]
-            ),
-            speech_v1.SpeechRecognitionResult(
-                alternatives=[speech_v1.SpeechRecognitionAlternative(transcript="two")]
-            ),
-        ]
-    )
-    mock_client = SimpleNamespace(recognize=Mock(return_value=response), close=Mock())
+    response = httpx.Response(200, json={"text": " hello "})
+    with patch("apps.speech.backends.groq._post", return_value=response) as post:
+        assert groq.transcribe(b"abc", mime_type) == "hello"
+    assert post.call_args.kwargs["files"] == {"file": (filename, b"abc", sent_mime)}
+
+
+def test_groq_stt_rejects_unknown_audio_before_provider_access() -> None:
     with (
-        patch("apps.speech.backends.google._credentials", return_value=None),
-        patch("apps.speech.backends.google.speech_v1.SpeechClient", return_value=mock_client),
+        patch("apps.speech.backends.groq._post") as post,
+        pytest.raises(groq.SpeechProviderError, match="Unsupported audio format"),
     ):
-        assert google.transcribe(b"abc", mime_type) == mounted_transcript([["one"], ["two"]])
-    request = mock_client.recognize.call_args.kwargs["request"]
-    expected_config = mounted_stt_request("YWJj", mime_type)["config"]
-    assert isinstance(expected_config, dict)
-    assert request.audio.content == b"abc"
-    assert request.config.encoding.name == expected_config["encoding"] == encoding
-    assert request.config.language_code == expected_config["languageCode"]
-    assert (
-        request.config.enable_automatic_punctuation is expected_config["enableAutomaticPunctuation"]
-    )
-    assert request.config.sample_rate_hertz == expected_config.get("sampleRateHertz", 0)
-    assert (expected_config.get("sampleRateHertz") or None) == sample_rate
-    assert mock_client.recognize.call_args.kwargs["timeout"] > 0
-    assert mock_client.recognize.call_args.kwargs["retry"] is None
-    mock_client.close.assert_called_once()
-
-
-@pytest.mark.parametrize(
-    ("mime_type", "encoding", "sample_rate"),
-    [
-        ("audio/webm;codecs=opus", "WEBM_OPUS", 48000),
-        ("audio/ogg;codecs=opus", "OGG_OPUS", 48000),
-    ],
-)
-def test_google_stt_normalizes_supported_opus_mime_parameters(
-    mime_type: str, encoding: str, sample_rate: int
-) -> None:
-    mock_client = SimpleNamespace(
-        recognize=Mock(return_value=speech_v1.RecognizeResponse()), close=Mock()
-    )
-    with (
-        patch("apps.speech.backends.google._credentials", return_value=None),
-        patch("apps.speech.backends.google.speech_v1.SpeechClient", return_value=mock_client),
-    ):
-        assert google.transcribe(b"captured-bytes", mime_type) == ""
-    request = mock_client.recognize.call_args.kwargs["request"]
-    assert request.audio.content == b"captured-bytes"
-    assert request.config.encoding.name == encoding
-    assert request.config.sample_rate_hertz == sample_rate
-
-
-def test_google_stt_rejects_unknown_mime_parameters_before_provider_access() -> None:
-    with (
-        patch("apps.speech.backends.google._credentials") as credentials,
-        patch("apps.speech.backends.google.speech_v1.SpeechClient") as client,
-        pytest.raises(google.SpeechProviderError, match="Unsupported audio MIME parameters"),
-    ):
-        google.transcribe(b"captured-bytes", "audio/webm;codecs=vorbis")
-    credentials.assert_not_called()
-    client.assert_not_called()
+        groq.transcribe(b"abc", "audio/unknown")
+    post.assert_not_called()
 
 
 def test_tts_ascii_filter_and_terminal_punctuation() -> None:
@@ -226,65 +166,18 @@ def test_default_mock_audio_is_an_mp3_fixture_for_the_browser() -> None:
     assert base64.b64decode(response["audioContent"]) == mock.MOCK_AUDIO
 
 
-def test_google_tts_constructs_legacy_voice_and_audio_request() -> None:
-    mock_client = SimpleNamespace(
-        synthesize_speech=Mock(return_value=SimpleNamespace(audio_content=b"fixture-mp3")),
-        close=Mock(),
-    )
-    with (
-        patch("apps.speech.backends.google._credentials", return_value=None),
-        patch(
-            "apps.speech.backends.google.texttospeech_v1.TextToSpeechClient",
-            return_value=mock_client,
-        ),
-    ):
-        audio = google.synthesize(
-            "Hello.",
-            {
-                "language_code": "en-US",
-                "name": "en-US-Neural2-D",
-                "ssml_gender": "MALE",
-            },
-            {
-                "audio_encoding": "MP3",
-                "speaking_rate": 1.0,
-                "pitch": 0.0,
-                "volume_gain_db": 0.0,
-                "effects_profile_id": [],
-            },
-        )
-    request = mock_client.synthesize_speech.call_args.kwargs["request"]
-    assert audio == b"fixture-mp3"
-    assert request.input.text == "Hello."
-    assert request.voice.name == "en-US-Neural2-D"
-    assert request.audio_config.audio_encoding.name == "MP3"
-    assert mock_client.synthesize_speech.call_args.kwargs["timeout"] > 0
-    assert mock_client.synthesize_speech.call_args.kwargs["retry"] is None
-    mock_client.close.assert_called_once()
-
-
 @pytest.mark.parametrize(
-    ("error_type", "expected_status"),
-    [
-        (google_exceptions.InvalidArgument, 400),
-        (google_exceptions.ResourceExhausted, 429),
-        (google_exceptions.Unauthenticated, 401),
-    ],
+    ("provider_status", "expected_status"), [(400, 400), (429, 429), (401, 401), (503, 502)]
 )
-def test_google_tts_sdk_errors_keep_mounted_http_status(
-    error_type: type[Exception], expected_status: int
+def test_groq_tts_errors_keep_http_status_without_provider_text(
+    provider_status: int, expected_status: int
 ) -> None:
-    mock_client = SimpleNamespace(
-        synthesize_speech=Mock(side_effect=error_type("synthetic provider failure")),
-        close=Mock(),
-    )
+    rejected = httpx.Response(provider_status, text="synthetic provider failure")
     with (
-        override_settings(P3_SERVICES_ENABLED=True, TTS_BACKEND="google"),
-        patch("apps.speech.backends.google._credentials", return_value=None),
-        patch(
-            "apps.speech.backends.google.texttospeech_v1.TextToSpeechClient",
-            return_value=mock_client,
+        override_settings(
+            P3_SERVICES_ENABLED=True, TTS_BACKEND="groq", GROQ_API_KEY="synthetic"
         ),
+        patch("apps.speech.backends.groq.httpx.Client.post", return_value=rejected),
     ):
         response = service_client().post(
             "/api/tts/", {"text": "Hello"}, content_type="application/json"
@@ -292,8 +185,6 @@ def test_google_tts_sdk_errors_keep_mounted_http_status(
 
     assert response.status_code == expected_status
     assert "synthetic provider failure" not in response.content.decode()
-    assert mock_client.synthesize_speech.call_args.kwargs["retry"] is None
-    mock_client.close.assert_called_once()
 
 
 def test_service_endpoints_accept_multipart_audio_and_slash_forms() -> None:

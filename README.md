@@ -21,7 +21,7 @@ The Recent Forms and Activity Log feature is now implemented against the local S
 | Identity | Supabase Auth through the official Python SDK | Identity is verified server-side; Django owns the browser session and CSRF boundary |
 | Application data | Supabase PostgreSQL, `psycopg` 3, and row-level security | Application records use the restricted `django_data` role; Django session state uses the separate `django_app` role/schema |
 | Local services | Supabase CLI and Docker Desktop | Loopback-only PostgreSQL and Auth for local development |
-| Optional speech and AI | Groq and Google Cloud Speech/Text-to-Speech adapters | Provider use depends on private configuration and user consent; mock modes are the defaults when real providers are not configured |
+| Optional speech and AI | Groq adapters for chat extraction, speech-to-text and text-to-speech | Provider use depends on private configuration and user consent; mock modes are the defaults when real providers are not configured |
 | Development checks | pytest, Ruff, mypy | Regression tests, linting, and static type checks |
 
 The current UI is served by Django. React, Vite, Express, npm manifests, and their former workflow are retained only in `legacy/` and are not used to start the active application.

@@ -76,8 +76,8 @@ const ROUTE_CONTRACTS = {
   login: {
     source_heading: 'Welcome back',
     heading: 'Welcome back', fields: ['email', 'password', 'remember_me', 'next'],
-    buttons: ['Continue with Google','Sign in', 'Show password'], destinations: ['/','/forgot-password','/signup'],
-    accepted: ['Google auth remains unavailable under P4 and the matching control is visibly disabled with an explanation.', 'Source remember-me field maps to Django remember_me; hidden next and CSRF fields support the authenticated route contract.'],
+    buttons: ['Sign in', 'Show password'], destinations: ['/','/forgot-password','/signup'],
+    accepted: ['Google sign-in was removed; the app uses Supabase email/password Auth only.', 'Source remember-me field maps to Django remember_me; hidden next and CSRF fields support the authenticated route contract.'],
     source_sections: [],
     source_fields: ['email', 'password', 'remember-me'],
     source_controls: ['Sign in', 'Show password', 'Forgot password?', 'Create account'],
@@ -86,15 +86,14 @@ const ROUTE_CONTRACTS = {
     field_map: { 'remember-me': 'remember_me' },
     target_only: {
       fields: [{ feature: 'csrfmiddlewaretoken', reason: 'Django CSRF form protection is required for local authenticated POST routes.' }],
-      copy: [{ feature: 'Google sign-in is unavailable on this development site.', reason: 'The existing OAuth route is intentionally unavailable under P4 and the page explains the disabled control.' }],
     },
-    source_only: { controls: [{ feature: 'Continue with Google', reason: 'P4 OAuth remains unavailable and the Django page presents the accepted disabled state.' }] },
+    source_only: { controls: [{ feature: 'Continue with Google', reason: 'Google sign-in was removed; the app uses Supabase email/password Auth only.' }] },
   },
   signup: {
     source_heading: 'Create your account',
     heading: 'Create your account', fields: ['first_name','last_name','email','password','confirm_password','accepted_terms'],
     buttons: ['Create account','Show password'], destinations: ['/','/login','/terms','/privacy'],
-    accepted: ['Source Google OAuth is unavailable under P4.', 'Source camelCase fields map to Django snake_case fields.', 'Source custom submit validation requires consent; Django exposes the same requirement through its native required checkbox.', 'Consent is retained and linked to the local Terms and Privacy routes.'],
+    accepted: ['Google sign-in was removed; the app uses Supabase email/password Auth only.', 'Source camelCase fields map to Django snake_case fields.', 'Source custom submit validation requires consent; Django exposes the same requirement through its native required checkbox.', 'Consent is retained and linked to the local Terms and Privacy routes.'],
     source_sections: [],
     source_fields: ['firstName', 'lastName', 'email', 'password', 'confirmPassword', 'acceptedTerms'],
     source_controls: ['Create account', 'Show password', 'Sign in'],
@@ -107,11 +106,9 @@ const ROUTE_CONTRACTS = {
     copy_map: { 'View source on GitHub →': 'View Audentra on GitHub →' },
     field_map: { firstName: 'first_name', lastName: 'last_name', confirmPassword: 'confirm_password', acceptedTerms: 'accepted_terms' },
     field_required_map: { acceptedTerms: true },
-    source_only: { controls: [{ feature: 'Continue with Google', reason: 'P4 OAuth remains unavailable and the Django page presents the accepted disabled state.' }] },
+    source_only: { controls: [{ feature: 'Continue with Google', reason: 'Google sign-in was removed; the app uses Supabase email/password Auth only.' }] },
     target_only: {
       fields: [{ feature: 'csrfmiddlewaretoken', reason: 'Django CSRF form protection is required for local authenticated POST routes.' }],
-      controls: [{ feature: 'Continue with Google', reason: 'P4 OAuth remains unavailable and the Django page presents the accepted disabled state.' }],
-      copy: [{ feature: 'Google sign-in is unavailable on this development site.', reason: 'The existing OAuth route is intentionally unavailable under P4 and the page explains the disabled control.' }],
     },
   },
   'forgot-password': {

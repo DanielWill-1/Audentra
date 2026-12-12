@@ -98,21 +98,11 @@ def _provider_status(settings: Any) -> tuple[dict[str, str], list[dict[str, str]
         "extraction": "mock" if settings.USE_MOCK_AI else "groq",
     }
     issues: list[dict[str, str]] = []
-    if modes["speech"] not in {"mock", "google", "groq"}:
+    if modes["speech"] not in {"mock", "groq"}:
         issues.append({"setting": "SPEECH_BACKEND", "issue": "unsupported_mode"})
-    if modes["tts"] not in {"mock", "google", "groq"}:
+    if modes["tts"] not in {"mock", "groq"}:
         issues.append({"setting": "TTS_BACKEND", "issue": "unsupported_mode"})
 
-    google_selected = modes["speech"] == "google" or modes["tts"] == "google"
-    if google_selected:
-        credentials = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
-        credential_file = Path(credentials)
-        if not credential_file.is_absolute():
-            credential_file = settings.BASE_DIR / credential_file
-        if not credentials or not credential_file.is_file():
-            issues.append(
-                {"setting": "GOOGLE_APPLICATION_CREDENTIALS", "issue": "file_not_available"}
-            )
     if modes["speech"] == "groq" and not settings.GROQ_STT_MODEL:
         issues.append({"setting": "GROQ_STT_MODEL", "issue": "not_configured"})
     if modes["tts"] == "groq":

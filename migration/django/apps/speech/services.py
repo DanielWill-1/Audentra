@@ -39,16 +39,12 @@ def transcribe_audio(
     mock_selected = settings.SPEECH_BACKEND == "mock" if use_mock is None else use_mock
     selected = backend or (mock.transcribe if mock_selected else None)
     if selected is None:
-        if settings.SPEECH_BACKEND == "google":
-            from .backends.google import transcribe
-
-            selected = transcribe
-        elif settings.SPEECH_BACKEND == "groq":
+        if settings.SPEECH_BACKEND == "groq":
             from .backends.groq import transcribe
 
             selected = transcribe
         else:
-            raise RuntimeError("SPEECH_BACKEND must be mock, google, or groq")
+            raise RuntimeError("SPEECH_BACKEND must be mock or groq")
     result = selected(audio, mime_type)
     return result or "Transcription failed"
 
@@ -129,16 +125,12 @@ def synthesize_speech(
     selected_mock = settings.TTS_BACKEND == "mock" if use_mock is None else use_mock
     selected = backend or (mock.synthesize if selected_mock else None)
     if selected is None:
-        if settings.TTS_BACKEND == "google":
-            from .backends.google import synthesize
-
-            selected = synthesize
-        elif settings.TTS_BACKEND == "groq":
+        if settings.TTS_BACKEND == "groq":
             from .backends.groq import synthesize
 
             selected = synthesize
         else:
-            raise RuntimeError("TTS_BACKEND must be mock, google, or groq")
+            raise RuntimeError("TTS_BACKEND must be mock or groq")
     groq_live = settings.TTS_BACKEND == "groq" and not selected_mock
     if groq_live and len(clean_text) > 200:
         raise TextInputError("Groq Orpheus accepts at most 200 characters per request")
