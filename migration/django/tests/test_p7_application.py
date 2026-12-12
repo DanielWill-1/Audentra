@@ -1203,7 +1203,7 @@ def test_voice_form_denies_another_principal_when_template_is_unreadable(
     )
     monkeypatch.setattr(template_selectors, "list_templates", lambda *_args, **_kwargs: [])
 
-    def unreadable(user: SupabaseUser, template_id: UUID) -> None:
+    def unreadable(user: SupabaseUser, template_id: UUID, **_kwargs: object) -> None:
         assert user.id == OTHER_ID
         assert template_id == TEMPLATE_ID
         return None

@@ -8,6 +8,7 @@ from django.db import router, transaction
 from django.http import HttpRequest
 
 from apps.accounts.principals import SupabaseUser
+from apps.accounts.services import verified_cache
 from apps.accounts.services.gotrue import AuthServiceError, AuthTokens, GoTrueClient
 
 AUTH_SESSION_KEY = "_accounts"
@@ -76,7 +77,7 @@ def clear_session(request: HttpRequest) -> None:
 
 
 def authenticate_session(
-    request: HttpRequest, *, client: GoTrueClient | None = None
+    request: HttpRequest, *, client: GoTrueClient | None = None, fresh: bool = False
 ) -> SupabaseUser | None:
     data = request.session.get(AUTH_SESSION_KEY)
     if not isinstance(data, dict):
@@ -153,13 +154,18 @@ def authenticate_session(
     if not isinstance(access, str):
         clear_session(request)
         return None
-    try:
-        subject, email, metadata = auth_client.get_user(access)
-    except AuthServiceError as error:
-        if error.kind == "invalid":
-            clear_session(request)
-            return None
-        raise
+    identity = None if fresh else verified_cache.recall(access)
+    if identity is None:
+        try:
+            identity = auth_client.get_user(access)
+        except AuthServiceError as error:
+            if error.kind == "invalid":
+                verified_cache.forget(access)
+                clear_session(request)
+                return None
+            raise
+        verified_cache.remember(access, identity)
+    subject, email, metadata = identity
     if subject != expected_subject:
         clear_session(request)
         return None
@@ -168,7 +174,7 @@ def authenticate_session(
 
 def access_token_for_verified_request(request: HttpRequest, expected_user: SupabaseUser) -> str:
     """Return a server-session token only after rechecking its subject with Supabase Auth."""
-    principal = authenticate_session(request)
+    principal = authenticate_session(request, fresh=True)
     if principal is None or principal.id != expected_user.id:
         raise AuthServiceError(
             "Authentication is required for this file operation.", kind="invalid"
@@ -199,6 +205,7 @@ def logout_session(request: HttpRequest, *, client: GoTrueClient | None = None) 
             canonical = request.session.__class__(session_key=key).decode(row.session_data)
             auth_data = canonical.get(AUTH_SESSION_KEY)
             if isinstance(auth_data, dict) and isinstance(auth_data.get("access_token"), str):
+                verified_cache.forget(auth_data["access_token"])
                 try:
                     (client or GoTrueClient()).sign_out_local(auth_data["access_token"])
                 except AuthServiceError:

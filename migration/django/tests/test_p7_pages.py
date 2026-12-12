@@ -128,7 +128,10 @@ def test_w2_home_and_documentation_render_full_local_pages() -> None:
         "/help-center",
     ):
         assert f'href="{route}"'.encode() in documentation.content
-    assert b"powershell -NoProfile -ExecutionPolicy Bypass -File .\\start-local.ps1" in documentation.content
+    assert (
+        b"powershell -NoProfile -ExecutionPolicy Bypass -File .\\start-local.ps1"
+        in documentation.content
+    )
     assert b"/api/transcribe/" in documentation.content
     assert b"/api/tts/" in documentation.content
     assert b"/api/ai/extract/" in documentation.content

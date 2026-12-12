@@ -45,7 +45,12 @@ TEMPLATES = [
         "BACKEND": "django.template.backends.django.DjangoTemplates",
         "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
-        "OPTIONS": {"context_processors": ["django.template.context_processors.request"]},
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "apps.accounts.demo.template_context",
+            ]
+        },
     }
 ]
 WSGI_APPLICATION = "config.wsgi.application"
@@ -186,3 +191,8 @@ GROQ_AUDIO_TIMEOUT_SECONDS = float(os.getenv("GROQ_AUDIO_TIMEOUT_SECONDS", "45")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 AUTH_TIMEOUT_SECONDS = float(os.getenv("AUTH_TIMEOUT_SECONDS", "8"))
+# Seconds to trust a Supabase Auth check before asking again; 0 asks on every request.
+AUTH_VERIFY_CACHE_SECONDS = 0
+# The shared demo account behind the "Try the demo" button; no password hides the button.
+DEMO_LOGIN_EMAIL = "demo@voiceform.local"
+DEMO_LOGIN_PASSWORD = ""

@@ -35,7 +35,8 @@
         </button>
       </header>
       <main id="main-content" class="min-h-screen min-w-0" tabindex="-1">
-        {% include "fragments/messages.html" %}
+        {% include "fragments/demo_notice.html" %}
+{% include "fragments/messages.html" %}
         {% block content %}{% endblock %}
       </main>
     </div>
@@ -49,7 +50,7 @@
     </div>
     {% include "fragments/app_navigation.html" %}
     <div class="border-t border-border px-6 py-4 text-sm text-text-muted">
-      {% if request.user.is_authenticated %}Signed in as {{ request.user.email|default:"your account" }}.{% else %}Sign in through the Django Auth site to open workspace pages.{% endif %}
+      {% if request.user.is_authenticated %}<p class="truncate">Signed in as {{ request.user.email|default:"your account" }}</p><form class="mt-2" method="post" action="/logout/">{% csrf_token %}<button class="font-medium text-text-primary underline" type="submit">Sign out</button></form>{% else %}<a class="font-medium text-text-primary underline" href="/login">Sign in</a>{% endif %}
     </div>
   </dialog>
   {% include "fragments/modal.html" %}

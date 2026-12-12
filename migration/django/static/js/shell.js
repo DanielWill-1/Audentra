@@ -14,6 +14,37 @@
     const date = new Date(element.dateTime);
     if (!Number.isNaN(date.getTime())) element.textContent = date.toLocaleString();
   });
+  // Pages wait on a remote database, so show at once that a click was received.
+  let navigationTimer = 0;
+  const stopNavigating = () => {
+    window.clearTimeout(navigationTimer);
+    document.documentElement.classList.remove('is-navigating');
+  };
+  const startNavigating = (event) => {
+    window.setTimeout(() => {
+      if (event.defaultPrevented) return;
+      document.documentElement.classList.add('is-navigating');
+      window.clearTimeout(navigationTimer);
+      navigationTimer = window.setTimeout(stopNavigating, 15000);
+    }, 0);
+  };
+  window.addEventListener('pageshow', stopNavigating);
+  document.addEventListener('click', (event) => {
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey
+        || event.altKey || link.target === '_blank' || link.hasAttribute('download')) return;
+    const url = new URL(link.href, window.location.href);
+    const samePage = url.pathname === window.location.pathname && url.search === window.location.search;
+    const isFile = /(^|[?&=])(download|export)/.test(url.search);
+    if (url.origin === window.location.origin && !samePage && !isFile) startNavigating(event);
+  });
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || form.target === '_blank') return;
+    const data = new FormData(form, event.submitter);
+    if (!['download', 'export'].includes(String(data.get('action')))) startNavigating(event);
+  });
+
   const clearNativeKeyboardFocus = () => {
     document.querySelectorAll('.keyboard-focus-visible').forEach((element) => {
       element.classList.remove('keyboard-focus-visible');

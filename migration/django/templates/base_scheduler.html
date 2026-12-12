@@ -2,7 +2,8 @@
 {% load static %}
 {% block body %}
   <main id="main-content" class="min-h-screen" tabindex="-1">
-    {% include "fragments/messages.html" %}
+    {% include "fragments/demo_notice.html" %}
+{% include "fragments/messages.html" %}
     {% block content %}{% endblock %}
   </main>
   {% include "fragments/modal.html" %}

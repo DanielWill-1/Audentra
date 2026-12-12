@@ -5,7 +5,7 @@
 <div class="login-shell">
   <a class="login-brand" href="/" aria-label="Audentra home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Audentra</span></a>
   <h1>Welcome back</h1>
-  <p class="login-subtitle">Sign in to access your VoiceForm workspace.</p>
+  <p class="login-subtitle">Sign in to access your Audentra workspace.</p>
   {% if error %}<p class="login-error" role="alert">{{ error }}</p>{% endif %}
   {% if form.non_field_errors %}<div class="login-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
   <section class="login-panel" aria-label="Sign in options">
@@ -13,9 +13,10 @@
       <div class="login-field"><label for="id_email">Email</label>{{ form.email }}{{ form.email.errors }}</div>
       <div class="login-field"><div class="login-password-row"><label for="id_password">Password</label><a href="{% url 'forgot-password' %}">Forgot password?</a></div><div class="login-password-control">{{ form.password }}<button class="password-toggle" type="button" data-password-toggle="id_password">Show password</button></div>{{ form.password.errors }}</div>
       <label class="login-remember">{{ form.remember_me }}<span>Keep me signed in</span></label>
-      <button class="login-submit" type="submit">Sign in</button>
+      <button class="login-submit" type="submit" data-busy-label="Signing in…">Sign in</button>
     </form>
   </section>
+  {% if demo_available %}<p class="login-demo"><span>Just looking around?</span><a href="{% url 'demo' %}?next={{ next|urlencode }}">Try the demo</a></p>{% endif %}
   <p class="login-footer">Don’t have an account? <a href="{% url 'signup' %}">Create account</a></p>
   <p class="login-github"><a href="https://github.com/DanielWill-1/Audentra" target="_blank" rel="noopener noreferrer">View Audentra on GitHub →</a></p>
 </div>

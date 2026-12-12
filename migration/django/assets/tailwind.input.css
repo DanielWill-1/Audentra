@@ -64,7 +64,7 @@
   .public-nav-link { color: #475467; font-size: 1rem; line-height: 1.5rem; transition: color 150ms; }
   .public-nav-link:hover, .footer-link:hover { color: #101828; }
   .button-primary, .button-secondary {
-    display: inline-flex; align-items: center; justify-content: center; border-radius: 0.5rem;
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; border-radius: 0.5rem;
     padding: 0.625rem 1rem; font-size: 0.9375rem; font-weight: 500; line-height: 1.5rem;
     transition: background-color 150ms, color 150ms;
   }
@@ -85,6 +85,8 @@
   .notice-error { border-color: #fecdca; background: #fef3f2; color: #b42318; }
   .notice-warning { border-color: #fedf89; background: #fffaeb; color: #b54708; }
   .badge { display: inline-flex; align-items: center; border-radius: 999px; background: #f2f4f7; padding: 0.2rem 0.625rem; color: #475467; font-size: 0.75rem; font-weight: 500; }
+  .demo-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 1rem; border-bottom: 1px solid #c7d7fe; background: #eef4ff; padding: 0.5rem 1rem; color: #344054; font-size: 0.875rem; line-height: 1.25rem; }
+  .demo-notice a { color: #1d4ed8; font-weight: 500; text-decoration: underline; }
   .footer-link { transition: color 150ms; }
   .app-nav-link {
     display: flex; min-height: 2.25rem; align-items: center; gap: 0.625rem; border-radius: 0.5rem;
@@ -92,6 +94,12 @@
     transition: background-color 150ms, color 150ms;
   }
   .app-nav-link:hover, .app-nav-link[aria-current="page"] { background: #f2f4f7; color: #101828; }
+  .is-navigating::before {
+    content: ""; position: fixed; inset: 0 auto auto 0; z-index: 100; height: 3px; width: 100%;
+    transform-origin: left; background: #2563eb; animation: page-progress 4s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+  }
+  @keyframes page-progress { from { transform: scaleX(0.05); } to { transform: scaleX(0.92); } }
+  [data-record-stop]:disabled, [data-record-transcribe]:disabled { display: none; }
   .nav-spacer { width: 1rem; }
   .icon-button { display: inline-flex; min-width: 2.5rem; min-height: 2.5rem; align-items: center; justify-content: center; border-radius: 0.5rem; color: #475467; }
   .icon-button:hover { background: #f2f4f7; color: #101828; }

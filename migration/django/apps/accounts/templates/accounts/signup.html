@@ -5,12 +5,11 @@
 <div class="login-shell signup-shell">
   <a class="login-brand" href="/" aria-label="Audentra home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Audentra</span></a>
   <h1>Create your account</h1>
-  <p class="login-subtitle">Use the hosted Audentra demo.</p>
+  <p class="login-subtitle">Your saved forms stay private to your account.</p>
   {% if error %}<p class="login-error" role="alert">{{ error }}</p>{% endif %}
   {% if form.non_field_errors %}<div class="login-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
   <section class="login-panel" aria-label="Create account options">
     <form method="post" data-submit-once>{% csrf_token %}
-      {{ form.non_field_errors }}
       <div class="signup-name-fields">
         <div class="login-field"><label for="id_first_name">First name</label>{{ form.first_name }}{{ form.first_name.errors }}</div>
         <div class="login-field"><label for="id_last_name">Last name</label>{{ form.last_name }}{{ form.last_name.errors }}</div>
@@ -19,9 +18,10 @@
       <div class="login-field"><label for="id_password">Password</label><div class="signup-password-control">{{ form.password }}<button class="password-toggle" type="button" data-password-toggle="id_password">Show password</button></div>{{ form.password.errors }}</div>
       <div class="login-field"><label for="id_confirm_password">Confirm password</label><div class="signup-password-control">{{ form.confirm_password }}<button class="password-toggle" type="button" data-password-toggle="id_confirm_password">Show password</button></div>{{ form.confirm_password.errors }}</div>
       <label class="terms-consent">{{ form.accepted_terms }}<span>I agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</span></label>{{ form.accepted_terms.errors }}
-      <button class="signup-submit" type="submit">Create account</button>
+      <button class="signup-submit" type="submit" data-busy-label="Creating your account…">Create account</button>
     </form>
   </section>
+  {% if demo_available %}<p class="login-demo"><span>Just looking around?</span><a href="{% url 'demo' %}">Try the demo</a></p>{% endif %}
   <p class="signup-footer">Already have an account? <a href="{% url 'login' %}" aria-label="Already have an account? Sign in">Sign in</a></p>
   <p class="login-github"><a href="https://github.com/DanielWill-1/Audentra" target="_blank" rel="noopener noreferrer">View Audentra on GitHub →</a></p>
 </div>

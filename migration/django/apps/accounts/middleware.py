@@ -24,6 +24,8 @@ def _requires_verified_principal(request: HttpRequest) -> bool:
         "/forgot-password",
         "/forgot-password/",
         "/auth/session/",
+        "/demo",
+        "/demo/",
         "/change-password",
         "/change-password/",
         *settings.P7_PUBLIC_SESSION_ROUTES,

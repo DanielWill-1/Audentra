@@ -20,8 +20,12 @@ $djangoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $repositoryRoot = (Resolve-Path (Join-Path $djangoRoot '..\..')).Path
 $script:stage = 'local_status_command'
 
+function Get-SupabaseCli {
+    (Get-Command supabase.cmd, supabase.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+}
+
 function Get-LocalSupabaseStatus {
-    $raw = & supabase.cmd status --output json 2>$null
+    $raw = & (Get-SupabaseCli) status --output json 2>$null
     if ($LASTEXITCODE -ne 0) {
         $script:stage = 'local_status_command_exit_' + [string]$LASTEXITCODE
         throw 'Local Supabase status is unavailable.'
@@ -55,7 +59,7 @@ try {
 
     if ($Reset) {
         $script:stage = 'local_reset'
-        & supabase.cmd db reset --local --yes
+        & (Get-SupabaseCli) db reset --local --yes
         if ($LASTEXITCODE -ne 0) {
             throw 'The guarded local database reset failed.'
         }

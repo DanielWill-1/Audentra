@@ -20,6 +20,7 @@ from apps.api.consent import (
     has_cloud_ai_consent,
 )
 from apps.api.quota import DailyQuotaExceeded, consume_daily_quota
+from apps.db.rls import shared_rls_reads
 from apps.scheduler import selectors as schedule_selectors
 from apps.scheduler import services as schedule_services
 from apps.storage import services as storage_services
@@ -87,7 +88,7 @@ def _as_uuid(value: str) -> UUID:
 
 
 def _query_page(value: str | None) -> int:
-    if value in {None, ""}:
+    if not value:
         return 1
     if not value.isascii() or not value.isdigit() or len(value) > 5:
         raise ValueError("Choose a valid page.")
@@ -206,30 +207,33 @@ def dashboard(request: HttpRequest) -> HttpResponse:
         "notice": notice,
         "error": error,
     }
-    try:
-        context["profile"] = profile_selectors.get_profile(user)
-        context["templates"] = template_selectors.list_templates(user, limit=6)
-        context["upcoming_events"] = _label_schedule_events(
-            schedule_selectors.upcoming_events(user, limit=5)
-        )
-        context["stats"] = _dashboard_stats(schedule_selectors.event_stats(user))
-    except (DatabaseError, ValueError):
-        context["data_error"] = "Workspace data is temporarily unavailable."
-        context.setdefault("templates", [])
-        context.setdefault("upcoming_events", [])
-        context.setdefault("stats", _dashboard_stats({}))
-        if "profile" not in context:
-            context["profile"] = {
-                "first_name": "",
-                "last_name": "",
-                "company": "",
-                "industry": "",
-            }
-    try:
-        context["recent_forms"] = filled_selectors.list_filled_summaries(user, limit=5)
-    except (DatabaseError, ValueError):
-        context["recent_forms"] = []
-        context["recent_forms_error"] = "Recent forms are temporarily unavailable."
+    with shared_rls_reads(user):
+        try:
+            context["profile"] = profile_selectors.get_profile(user)
+            context["templates"] = template_selectors.list_templates(
+                user, limit=6, relations=False
+            )
+            context["upcoming_events"] = _label_schedule_events(
+                schedule_selectors.upcoming_events(user, limit=5)
+            )
+            context["stats"] = _dashboard_stats(schedule_selectors.event_stats(user))
+        except (DatabaseError, ValueError):
+            context["data_error"] = "Workspace data is temporarily unavailable."
+            context.setdefault("templates", [])
+            context.setdefault("upcoming_events", [])
+            context.setdefault("stats", _dashboard_stats({}))
+            if "profile" not in context:
+                context["profile"] = {
+                    "first_name": "",
+                    "last_name": "",
+                    "company": "",
+                    "industry": "",
+                }
+        try:
+            context["recent_forms"] = filled_selectors.list_filled_summaries(user, limit=5)
+        except (DatabaseError, ValueError):
+            context["recent_forms"] = []
+            context["recent_forms_error"] = "Recent forms are temporarily unavailable."
     return _page(request, route, "application/dashboard.html", context)
 
 
@@ -503,57 +507,68 @@ def templates_page(request: HttpRequest) -> HttpResponse:
             response["Cache-Control"] = "no-store"
             response["Referrer-Policy"] = "no-referrer"
             return response
-        context["templates"] = template_selectors.list_templates(
-            user,
-            category=category,
-            search=query,
-            sort_by=sort_by,
-            ascending=sort_ascending,
-            limit=100,
-        )
-        if "focus" in request.GET:
-            focused_id = _record_uuid_or_404(request.GET.get("focus", ""))
-            focused_template = template_selectors.get_template(user, focused_id)
-            if focused_template is None:
-                raise Http404
-            if all(item.get("id") != focused_id for item in context["templates"]):
-                context["templates"].append(focused_template)
-            context["focused_template_id"] = focused_id
-        for template in context["templates"]:
-            for review in template.get("reviews", []):
-                review["can_edit"] = review.get("reviewer_id") == user.id
-                review["rating_options"] = (1, 2, 3, 4, 5)
-        context["received_shares"] = template_selectors.list_received_shares(user)
-        context["sent_shares"] = template_selectors.list_sent_shares(user)
-        context["review_queue"] = template_selectors.list_review_queue(user)
-        context["categories"] = (
-            "healthcare",
-            "fieldwork",
-            "hr",
-            "legal",
-            "education",
-            "realestate",
-        )
-        category_labels = {
-            "healthcare": "Healthcare",
-            "fieldwork": "Field Work",
-            "hr": "Human Resources",
-            "legal": "Legal",
-            "education": "Education",
-            "realestate": "Real Estate",
-        }
-        all_templates = template_selectors.list_templates(user, limit=100)
-        context["category_choices"] = [
-            {"value": "all", "label": "All Templates", "count": len(all_templates)},
-            *[
-                {
-                    "value": item,
-                    "label": category_labels[item],
-                    "count": sum(template.get("category") == item for template in all_templates),
-                }
-                for item in context["categories"]
-            ],
-        ]
+        with shared_rls_reads(user):
+            context["templates"] = template_selectors.list_templates(
+                user,
+                category=category,
+                search=query,
+                sort_by=sort_by,
+                ascending=sort_ascending,
+                limit=100,
+            )
+            listed_templates = list(context["templates"])
+            if "focus" in request.GET:
+                focused_id = _record_uuid_or_404(request.GET.get("focus", ""))
+                focused_template = template_selectors.get_template(user, focused_id)
+                if focused_template is None:
+                    raise Http404
+                if all(item.get("id") != focused_id for item in context["templates"]):
+                    context["templates"].append(focused_template)
+                context["focused_template_id"] = focused_id
+            for template in context["templates"]:
+                template["is_mine"] = template.get("created_by") == user.id
+                template["can_manage"] = template["is_mine"] or any(
+                    share["recipient_id"] == user.id and share["role"] in {"editor", "admin"}
+                    for share in template.get("shared_with", [])
+                )
+                for review in template.get("reviews", []):
+                    review["can_edit"] = review.get("reviewer_id") == user.id
+                    review["rating_options"] = (1, 2, 3, 4, 5)
+            context["received_shares"] = template_selectors.list_received_shares(user)
+            context["sent_shares"] = template_selectors.list_sent_shares(user)
+            context["review_queue"] = template_selectors.list_review_queue(user)
+            context["categories"] = (
+                "healthcare",
+                "fieldwork",
+                "hr",
+                "legal",
+                "education",
+                "realestate",
+            )
+            category_labels = {
+                "healthcare": "Healthcare",
+                "fieldwork": "Field Work",
+                "hr": "Human Resources",
+                "legal": "Legal",
+                "education": "Education",
+                "realestate": "Real Estate",
+            }
+            all_templates = (
+                listed_templates
+                if category == "all" and not query
+                else template_selectors.list_templates(user, limit=100, relations=False)
+            )
+            context["category_choices"] = [
+                {"value": "all", "label": "All Templates", "count": len(all_templates)},
+                *[
+                    {
+                        "value": item,
+                        "label": category_labels[item],
+                        "count": sum(row.get("category") == item for row in all_templates),
+                    }
+                    for item in context["categories"]
+                ],
+            ]
     except (DatabaseError, ValueError, storage_services.StorageServiceError):
         context["data_error"] = "Template data is temporarily unavailable."
         context.setdefault("templates", [])
@@ -711,14 +726,17 @@ def scheduler(request: HttpRequest) -> HttpResponse:
         ),
     }
     try:
-        events = schedule_selectors.list_events(user, start_date=first_day, end_date=last_day)
-        context["templates"] = template_selectors.list_templates(user, limit=100)
-        context["upcoming_events"] = _filter_schedule_events(
-            _label_schedule_events(schedule_selectors.upcoming_events(user, limit=5)),
-            search_query,
-            type_filter,
-        )
-        context["stats"] = schedule_selectors.event_stats(user)
+        with shared_rls_reads(user):
+            events = schedule_selectors.list_events(user, start_date=first_day, end_date=last_day)
+            context["templates"] = template_selectors.list_templates(
+                user, limit=100, relations=False
+            )
+            context["upcoming_events"] = _filter_schedule_events(
+                _label_schedule_events(schedule_selectors.upcoming_events(user, limit=5)),
+                search_query,
+                type_filter,
+            )
+            context["stats"] = schedule_selectors.event_stats(user)
         events = _filter_schedule_events(_label_schedule_events(events), search_query, type_filter)
         context["calendar_has_events"] = bool(events)
         by_day: dict[date, list[dict[str, Any]]] = {}
@@ -821,12 +839,13 @@ def manage_schedules(request: HttpRequest) -> HttpResponse:
         "error": error,
     }
     try:
-        context["event_stats"] = schedule_selectors.manage_event_stats(user)
-        rows = (
-            schedule_selectors.search_events(user, query)
-            if query
-            else schedule_selectors.list_events(user, limit=250)
-        )
+        with shared_rls_reads(user):
+            context["event_stats"] = schedule_selectors.manage_event_stats(user)
+            rows = (
+                schedule_selectors.search_events(user, query)
+                if query
+                else schedule_selectors.list_events(user, limit=250)
+            )
         if event_type != "all":
             rows = [row for row in rows if row["type"] == event_type]
         if status != "all":
@@ -954,10 +973,14 @@ def voice_autofill(request: HttpRequest) -> HttpResponse:
     templates: list[dict[str, Any]] = []
     if not error:
         try:
-            templates = template_selectors.list_templates(user, limit=100)
-            if template_id is not None:
-                template = template_selectors.get_template(user, template_id)
+            if template_id is None:
+                templates = template_selectors.list_templates(user, limit=100, relations=False)
+            else:
+                template = template_selectors.get_template(user, template_id, relations=False)
                 if template is None:
+                    templates = template_selectors.list_templates(
+                        user, limit=100, relations=False
+                    )
                     raise ValueError("This template is no longer available to your account.")
                 raw_fields = (template.get("form_data") or {}).get("fields", [])
                 if not isinstance(raw_fields, list):
@@ -996,17 +1019,15 @@ def voice_autofill(request: HttpRequest) -> HttpResponse:
         try:
             if action == "extract":
                 conversation = _conversation_values(request.POST.get("conversation_json", "[]"))
+                # Keep the visitor's draft on screen whatever goes wrong below.
+                current = _json_object(request.POST.get("form_data", "{}"), max_bytes=100_000)
+                form_data = current
                 message = request.POST.get("message", "").strip()
                 if not message:
                     raise ValueError("Describe the information you want to add first.")
                 conversation.append({"type": "user", "content": message[:4000]})
-                current = _json_object(request.POST.get("form_data", "{}"), max_bytes=100_000)
                 if not settings.USE_MOCK_AI:
-                    try:
-                        consume_daily_quota(user, "chat")
-                    except DailyQuotaExceeded:
-                        form_data = current
-                        raise
+                    consume_daily_quota(user, "chat")
                 result = ai_services.extract(message, fields, current, conversation[:-1])
                 extracted = result.get("extractedData", {})
                 rejected_fields: list[dict[str, Any]] = []

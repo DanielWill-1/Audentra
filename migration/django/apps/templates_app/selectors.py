@@ -57,8 +57,12 @@ def _template_data(template: Template, *, relations: bool = True) -> dict[str, A
     return data
 
 
-def _template_queryset() -> QuerySet[Template]:
-    return Template.objects.using("supabase").prefetch_related(
+def _template_queryset(*, relations: bool) -> QuerySet[Template]:
+    """Leave relations out when a page does not show them; each one is another query."""
+    query = Template.objects.using("supabase").all()
+    if not relations:
+        return query
+    return query.prefetch_related(
         Prefetch("shares", queryset=TemplateShare.objects.using("supabase").order_by("shared_at")),
         Prefetch(
             "reviews", queryset=TemplateReview.objects.using("supabase").order_by("-created_at")
@@ -75,6 +79,7 @@ def list_templates(
     ascending: bool = False,
     limit: int = 50,
     offset: int = 0,
+    relations: bool = True,
 ) -> list[dict[str, Any]]:
     if sort_by not in _SORT_FIELDS or not 1 <= limit <= 100 or offset < 0:
         raise ValueError("Invalid template list options.")
@@ -91,7 +96,7 @@ def list_templates(
         raise ValueError("Unsupported template category.")
     with rls_context(user):
         require_rls_context()
-        query = _template_queryset()
+        query = _template_queryset(relations=relations)
         if category not in {None, "all"}:
             query = query.filter(category=category)
         if search:
@@ -103,14 +108,16 @@ def list_templates(
             )
         ordering = sort_by if ascending else f"-{sort_by}"
         rows = list(query.order_by(ordering, "id")[offset : offset + limit])
-        return [_template_data(row) for row in rows]
+        return [_template_data(row, relations=relations) for row in rows]
 
 
-def get_template(user: SupabaseUser, template_id: UUID) -> dict[str, Any] | None:
+def get_template(
+    user: SupabaseUser, template_id: UUID, *, relations: bool = True
+) -> dict[str, Any] | None:
     with rls_context(user):
         require_rls_context()
-        template = _template_queryset().filter(id=template_id).first()
-        return _template_data(template) if template is not None else None
+        template = _template_queryset(relations=relations).filter(id=template_id).first()
+        return _template_data(template, relations=relations) if template is not None else None
 
 
 def list_received_shares(user: SupabaseUser, *, limit: int = 100) -> list[dict[str, Any]]:

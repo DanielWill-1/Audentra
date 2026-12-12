@@ -37,11 +37,12 @@ def list_filled_summaries(
         raise ValueError("Invalid filled-form summary options.")
     with rls_context(user):
         require_rls_context()
-        return list(
+        rows = (
             FilledTemplate.objects.using("supabase")
             .order_by("-created_at", "-id")
             .values("id", "template_name", "created_at")[offset : offset + limit]
         )
+        return [dict(row) for row in rows]
 
 
 def get_filled(user: SupabaseUser, record_id: UUID) -> dict[str, Any] | None:

@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import lru_cache
 from ipaddress import ip_address
 from math import isfinite
 from time import time
@@ -106,6 +107,28 @@ def parse_tokens(payload: object) -> AuthTokens:
     )
 
 
+class _PooledTransport(httpx.BaseTransport):
+    """Reuse TLS connections only; cookies and tokens stay with each operation's client."""
+
+    def __init__(self) -> None:
+        self._pool = httpx.HTTPTransport(
+            limits=httpx.Limits(
+                max_connections=20, max_keepalive_connections=4, keepalive_expiry=60
+            )
+        )
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        return self._pool.handle_request(request)
+
+    def close(self) -> None:
+        """Keep the pool open when an operation's client closes."""
+
+
+@lru_cache(maxsize=1)
+def _pooled_transport() -> _PooledTransport:
+    return _PooledTransport()
+
+
 class GoTrueClient:
     """Supabase Python SDK boundary; a fresh client per operation, no shared identity."""
 
@@ -122,7 +145,7 @@ class GoTrueClient:
             with httpx.Client(
                 timeout=timeout,
                 follow_redirects=False,
-                transport=self.transport,
+                transport=self.transport or _pooled_transport(),
             ) as http_client:
                 yield create_client(
                     settings.SUPABASE_URL.rstrip("/"),

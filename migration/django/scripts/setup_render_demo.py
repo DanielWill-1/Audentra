@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 
 import httpx
@@ -17,8 +18,8 @@ from dotenv import load_dotenv
 from p10_local_supabase import DEMO_EMAIL, DEMO_FIELDS, DEMO_TEMPLATE_ID
 from psycopg.types.json import Jsonb
 
-# Deliberately public: visitors sign in with it. Never reuse it for a real account.
-DEMO_PASSWORD = "Audentra-Demo-2026"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from config.demo import PUBLIC_DEMO_PASSWORD as DEMO_PASSWORD  # noqa: E402
 
 
 def main() -> int:

@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 
+from config.demo import PUBLIC_DEMO_PASSWORD
 from config.p10_logging import operational_logging
 
 from .base import *  # noqa: F403
@@ -109,6 +110,18 @@ except ValueError as error:
     raise ImproperlyConfigured("DJANGO_HSTS_SECONDS must be a nonnegative integer.") from error
 if not 0 <= hsts_seconds <= 31_536_000:
     raise ImproperlyConfigured("DJANGO_HSTS_SECONDS must be between 0 and one year.")
+
+# The database is a long way from the web server, so keep a few connections open instead of
+# paying for a new TLS connection on every request.
+for _database in DATABASES.values():  # noqa: F405
+    _database["OPTIONS"] = {
+        **_database["OPTIONS"],  # type: ignore[dict-item]
+        "keepalives_idle": 30,
+        "pool": {"min_size": 1, "max_size": 5, "timeout": 10},
+    }
+AUTH_VERIFY_CACHE_SECONDS = 60
+# Public on purpose; set DEMO_LOGIN_PASSWORD to an empty value to hide the demo button.
+DEMO_LOGIN_PASSWORD = os.getenv("DEMO_LOGIN_PASSWORD", PUBLIC_DEMO_PASSWORD)
 
 DEBUG = False
 DJANGO_PUBLIC_ORIGIN = public_origin

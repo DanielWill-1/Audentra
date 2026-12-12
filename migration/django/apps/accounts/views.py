@@ -1,5 +1,6 @@
 from urllib.parse import urlsplit
 
+from django.conf import settings
 from django.db import DatabaseError
 from django.http import HttpRequest, HttpResponse
 from django.middleware.csrf import rotate_token
@@ -9,6 +10,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.accounts.demo import demo_available, is_demo_user
 from apps.accounts.forms import LoginForm, ResetPasswordForm, SignupForm
 from apps.accounts.principals import AnonymousSupabaseUser
 from apps.accounts.profile_services import ensure_profile
@@ -116,6 +118,38 @@ def login(request: HttpRequest) -> HttpResponse:
 
 @never_cache
 @require_http_methods(["GET", "POST"])
+def demo(request: HttpRequest) -> HttpResponse:
+    """Explain the shared demo account, then sign in to it when the visitor agrees."""
+    next_path = _safe_next(
+        request, request.POST.get("next") if request.method == "POST" else request.GET.get("next")
+    )
+    if getattr(request.user, "is_authenticated", False):
+        return _redirect(request, next_path)
+    if not demo_available():
+        return _redirect(request, reverse("login"))
+    context: dict[str, object] = {"next": next_path}
+    status = 200
+    if request.method == "POST":
+        try:
+            tokens = GoTrueClient().sign_in(
+                settings.DEMO_LOGIN_EMAIL, settings.DEMO_LOGIN_PASSWORD
+            )
+        except AuthServiceError as error:
+            # The visitor typed nothing, so a rejected login is a setup problem, not theirs.
+            context["error"] = (
+                _error_text(error)
+                if error.kind == "rate_limited"
+                else "The demo is unavailable right now. Try again shortly or create an account."
+            )
+            status = 429 if error.kind == "rate_limited" else 503
+        else:
+            _set_authenticated_session(request, tokens, remember_me=False)
+            return _redirect(request, next_path)
+    return _template(request, "accounts/demo.html", context, status)
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
 def signup(request: HttpRequest) -> HttpResponse:
     if request.method == "GET" and getattr(request.user, "is_authenticated", False):
         return _redirect(request, reverse("app-dashboard"))
@@ -170,8 +204,8 @@ def forgot_password(request: HttpRequest) -> HttpResponse:
             "title": "Email recovery unavailable",
             "show_signup": True,
             "message": (
-                "Email-based forgotten-password recovery is not configured for this development "
-                "site. If you can sign in, use Change password on your account page."
+                "This demo site does not send email, so it cannot reset a forgotten password. "
+                "You can create a new account or use the demo instead."
             ),
         },
     )
@@ -188,8 +222,8 @@ def reset_password(request: HttpRequest) -> HttpResponse:
             "title": "Reset link unavailable",
             "show_signup": False,
             "message": (
-                "Password reset links are not active on this development site. "
-                "Return to sign in or use Change password after signing in."
+                "This demo site does not send password reset links. If you can still sign in, "
+                "you can change your password from Settings."
             ),
         },
         404,
@@ -210,6 +244,19 @@ def change_password(request: HttpRequest) -> HttpResponse:
         )
     if not getattr(request.user, "is_authenticated", False):
         return _redirect(request, f"{reverse('login')}?next={reverse('change-password')}")
+    if is_demo_user(request.user):
+        return _template(
+            request,
+            "accounts/message.html",
+            {
+                "title": "The demo password is fixed",
+                "message": (
+                    "Everyone shares this demo account, so its password cannot be changed. "
+                    "Create your own account to choose a password."
+                ),
+            },
+            403,
+        )
     form = ResetPasswordForm(request.POST if request.method == "POST" else None)
     context: dict[str, object] = {"form": form}
     status = 200

@@ -217,7 +217,7 @@ const ROUTE_CONTRACTS = {
   },
   templates: {
     source_heading: 'Templates',
-    heading: 'Templates', sections: ['Categories','Create a template','Your templates','Patient intake','Received shares','Sent shares and review queue'],
+    heading: 'Templates', sections: ['Categories','Create a template','Available templates','Patient intake','Received shares','Sent shares and review queue'],
     buttons: ['Filter','Create template','Close template builder','Grid view','List view','Next','Back','Add field','Save template','Duplicate','Request review','Save share','Delete'],
     destinations: ['/dashboard','/AIVoiceAutoFill?template=33333333-3333-4333-8333-333333333333'],
     fields: ['q','category','sort','name','form_data','template_file','recipient_ids','role','creation_method'],

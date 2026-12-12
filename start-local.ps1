@@ -29,7 +29,9 @@ function Invoke-Checked {
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     throw 'uv is required. Install uv, then run this script again.'
 }
-if (-not (Get-Command supabase.cmd -ErrorAction SilentlyContinue)) {
+# npm installs supabase.cmd; Scoop and the direct download install supabase.exe.
+$supabase = Get-Command supabase.cmd, supabase.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $supabase) {
     throw 'The Supabase CLI is required. Install it and Docker Desktop, then run this script again.'
 }
 
@@ -51,9 +53,9 @@ try {
 
     Push-Location $repositoryRoot
     try {
-        Invoke-Checked 'Start local Supabase' { & supabase.cmd start }
+        Invoke-Checked 'Start local Supabase' { & $supabase.Source start }
         Invoke-Checked 'Apply pending local Supabase forward migrations' {
-            & supabase.cmd migration up --local
+            & $supabase.Source migration up --local
         }
     }
     finally {

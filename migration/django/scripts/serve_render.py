@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from threading import Thread
 
 from dotenv import load_dotenv
 from p10_preflight import inspect_configuration
@@ -18,6 +19,19 @@ def _environment_int(name: str, default: int) -> int | None:
         return int(os.getenv(name, str(default)))
     except ValueError:
         return None
+
+
+def _open_database_pools() -> None:
+    """Connect in the background so the first visitor does not wait for it."""
+    from django.db import DatabaseError, connections
+
+    for alias in ("default", "supabase"):
+        try:
+            connections[alias].ensure_connection()
+        except DatabaseError:
+            print(json.dumps({"event": "database_warm_up_failed", "alias": alias}), flush=True)
+        finally:
+            connections[alias].close()
 
 
 def main() -> int:
@@ -58,6 +72,7 @@ def main() -> int:
         return 2
 
     application = get_wsgi_application()
+    Thread(target=_open_database_pools, daemon=True).start()
     server_options: dict[str, object] = {
         "host": "0.0.0.0",
         "port": port,

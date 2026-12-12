@@ -7,7 +7,7 @@
   <section class="message-panel">
     <h1>{{ title }}</h1>
     <p>{{ message }}</p>
-    <nav><a href="{% url 'login' %}">Sign in</a>{% if show_signup %}<a href="{% url 'signup' %}">Create an account</a>{% endif %}</nav>
+    <nav>{% if request.user.is_authenticated %}<a href="/dashboard">Back to your workspace</a>{% else %}<a href="{% url 'login' %}">Sign in</a>{% endif %}{% if show_signup %}<a href="{% url 'signup' %}">Create an account</a>{% endif %}</nav>
   </section>
 </div>
 {% endblock %}

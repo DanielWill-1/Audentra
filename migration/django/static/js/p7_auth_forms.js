@@ -11,6 +11,7 @@ document.addEventListener('submit', (event) => {
     window.setTimeout(() => {
       button.disabled = true;
       button.setAttribute('aria-disabled', 'true');
+      if (button.dataset.busyLabel) button.textContent = button.dataset.busyLabel;
     }, 0);
   }
 });

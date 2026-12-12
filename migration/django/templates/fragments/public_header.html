@@ -15,11 +15,11 @@
     </nav>
     <div class="flex items-center gap-2 sm:gap-space-md">
       {% if request.user.is_authenticated %}
-        <a class="public-nav-link px-2 py-2" href="/dashboard">Dashboard</a>
+        <a class="button-primary h-10 px-4" href="/dashboard">Open workspace</a>
       {% else %}
         <a class="public-nav-link px-2 py-2" href="/login">Sign in</a>
+        <a class="button-primary h-10 px-4" href="/demo">Try Demo</a>
       {% endif %}
-      <a class="button-primary h-10 px-4" href="/dashboard">Try Demo</a>
     </div>
   </div>
 </header>
