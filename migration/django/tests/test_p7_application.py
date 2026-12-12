@@ -19,6 +19,7 @@ from apps.activity import selectors as activity_selectors
 from apps.activity import services as activity_services
 from apps.ai import services as ai_services
 from apps.api.consent import CLOUD_AI_CONSENT_POLICY_VERSION
+from apps.api.quota import DailyQuotaExceeded
 from apps.scheduler import selectors as schedule_selectors
 from apps.scheduler import services as schedule_services
 from apps.storage import services as storage_services
@@ -867,6 +868,28 @@ def test_voice_extraction_matches_ids_and_labels_then_saves_only_after_review(
     assert extracted.status_code == 200
     assert b"Ana Rivera" in extracted.content
     assert b"I captured the patient name." in extracted.content
+    with (
+        override_settings(USE_MOCK_AI=False),
+        patch(
+            "apps.application.views.consume_daily_quota",
+            side_effect=DailyQuotaExceeded("Synthetic daily limit."),
+        ),
+        patch.object(ai_services, "extract") as over_limit_extract,
+    ):
+        over_limit = authenticated_client.post(
+            "/AIVoiceAutoFill",
+            {
+                "action": "extract",
+                "template_id": str(TEMPLATE_ID),
+                "conversation_json": "[]",
+                "form_data": json.dumps({"patient_name": "Kept draft"}),
+                "cloud_ai_consent_version": CLOUD_AI_CONSENT_POLICY_VERSION,
+                "message": "One more message.",
+            },
+        )
+    over_limit_extract.assert_not_called()
+    assert b"Synthetic daily limit." in over_limit.content
+    assert b"Kept draft" in over_limit.content
     form_key = re.search(rb'name="submission_key" value="([0-9a-f-]+)"', extracted.content)
     assert form_key is not None
     submission_key = UUID(form_key.group(1).decode())

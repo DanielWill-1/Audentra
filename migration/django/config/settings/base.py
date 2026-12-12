@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.staticfiles",
     "apps.core.apps.CoreConfig",
+    "apps.api.apps.ApiConfig",
     "apps.accounts.apps.AccountsConfig",
     "apps.pages.apps.PagesConfig",
     "apps.application.apps.ApplicationConfig",
@@ -130,6 +131,8 @@ P10_TRUSTED_PROXY_IP = os.getenv("P10_TRUSTED_PROXY_IP", "").strip()
 DJANGO_PUBLIC_ORIGIN = os.getenv("DJANGO_PUBLIC_ORIGIN", "http://127.0.0.1:8000").rstrip("/")
 P3_RATE_LIMIT_REQUESTS = 30
 P3_RATE_LIMIT_WINDOW_SECONDS = 60
+# kind -> (per account, whole site) provider calls per UTC day; empty means unlimited.
+AI_DAILY_LIMITS: dict[str, tuple[int, int]] = {}
 P3_MAX_REQUEST_BYTES = 20 * 1024 * 1024
 P3_MAX_AUDIO_BYTES = P3_MAX_REQUEST_BYTES
 DATA_UPLOAD_MAX_MEMORY_SIZE = P3_MAX_REQUEST_BYTES

@@ -72,10 +72,35 @@ for raw_origin in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(","):
     csrf_origins.add(origin)
 csrf_origins.add(public_origin)
 
-if os.getenv("P3_SERVICES_ENABLED", "false").strip().lower() == "true":
-    raise ImproperlyConfigured("P3 services are disabled for the public Render demo.")
-P3_SERVICES_ENABLED = False  # noqa: F405
-P3_SERVICE_ACCESS_MODE = "loopback"  # noqa: F405
+
+def _daily_limit(name: str, default: int) -> int:
+    try:
+        value = int(os.getenv(name, str(default)))
+    except ValueError as error:
+        raise ImproperlyConfigured(f"{name} must be a nonnegative integer.") from error
+    if value < 0:
+        raise ImproperlyConfigured(f"{name} must be a nonnegative integer.")
+    return value
+
+
+# P3_SERVICES_ENABLED=false is the off switch for every provider call, including the
+# voice page's form fallback, which does not go through the service endpoints.
+if not P3_SERVICES_ENABLED:  # noqa: F405
+    USE_MOCK_AI = True
+    SPEECH_BACKEND = TTS_BACKEND = "mock"
+# Visitors are public here; a verified session, CSRF and the limits below protect Groq.
+P3_SERVICE_ACCESS_MODE = "public"  # noqa: F405
+# Defaults stay under Groq's free daily limits (TTS is the tightest at 100 requests).
+AI_DAILY_LIMITS = {
+    "chat": (
+        _daily_limit("DEMO_CHAT_PER_USER", 30),
+        _daily_limit("DEMO_CHAT_PER_SITE", 120),
+    ),
+    "stt": (_daily_limit("DEMO_STT_PER_USER", 20), _daily_limit("DEMO_STT_PER_SITE", 150)),
+    "tts": (_daily_limit("DEMO_TTS_PER_USER", 15), _daily_limit("DEMO_TTS_PER_SITE", 60)),
+}
+# Keep recordings short: free instances have little memory and Groq meters audio seconds.
+P3_MAX_AUDIO_BYTES = 5 * 1024 * 1024
 P3_PROXY_TOKEN = ""  # noqa: F405
 P10_TRUSTED_PROXY_IP = ""  # noqa: F405
 

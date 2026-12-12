@@ -31,8 +31,16 @@ def _json_error(message: str, status: int) -> JsonResponse:
     return JsonResponse({"error": message}, status=status)
 
 
+def is_public_mode() -> bool:
+    return getattr(settings, "P3_SERVICE_ACCESS_MODE", "loopback") == "public"
+
+
 def _private_client_is_authorized(request: HttpRequest) -> bool:
     mode = getattr(settings, "P3_SERVICE_ACCESS_MODE", "loopback")
+    if mode == "public":
+        # Only the Render profile selects this. ServiceCsrfMiddleware still requires a
+        # verified session and CSRF token, and daily quotas bound provider use.
+        return True
     if mode == "loopback":
         try:
             return ip_address(request.META.get("REMOTE_ADDR", "")).is_loopback
@@ -43,6 +51,14 @@ def _private_client_is_authorized(request: HttpRequest) -> bool:
         supplied = request.headers.get(PRIVATE_PROXY_HEADER, "")
         return len(expected) >= 32 and compare_digest(supplied, expected)
     return False
+
+
+def rate_limit_response(client_key: str) -> HttpResponse | None:
+    if allow_request(client_key):
+        return None
+    response = _json_error("Rate limit exceeded", 429)
+    response["Retry-After"] = str(settings.P3_RATE_LIMIT_WINDOW_SECONDS)
+    return response
 
 
 def check_service_boundary(request: HttpRequest) -> HttpResponse | None:
@@ -76,11 +92,10 @@ def check_service_boundary(request: HttpRequest) -> HttpResponse | None:
                     else:
                         if too_large:
                             response = _json_error("Request body too large", 413)
-                if response is None and not allow_request(
-                    request.META.get("REMOTE_ADDR", "unknown")
-                ):
-                    response = _json_error("Rate limit exceeded", 429)
-                    response["Retry-After"] = str(settings.P3_RATE_LIMIT_WINDOW_SECONDS)
+                # A public host sees only its load balancer's address, so one visitor could
+                # exhaust everyone's window. There, the middleware limits each account.
+                if response is None and not is_public_mode():
+                    response = rate_limit_response(request.META.get("REMOTE_ADDR", "unknown"))
     request.META["P4_BOUNDARY_RESPONSE"] = response
     return response
 

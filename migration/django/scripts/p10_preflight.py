@@ -148,6 +148,11 @@ def inspect_configuration(profile: str) -> dict[str, Any]:
             "P3_PROXY_TOKEN",
             "P10_TRUSTED_PROXY_IP",
             "DJANGO_HSTS_SECONDS",
+            *(
+                f"DEMO_{kind}_PER_{scope}"
+                for kind in ("CHAT", "STT", "TTS")
+                for scope in ("USER", "SITE")
+            ),
             "P10_LOCAL_DJANGO_SECRET_KEY",
         )
         setting = next(

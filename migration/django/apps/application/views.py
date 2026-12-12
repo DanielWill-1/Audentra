@@ -19,6 +19,7 @@ from apps.api.consent import (
     CLOUD_AI_CONSENT_POLICY_VERSION,
     has_cloud_ai_consent,
 )
+from apps.api.quota import DailyQuotaExceeded, consume_daily_quota
 from apps.scheduler import selectors as schedule_selectors
 from apps.scheduler import services as schedule_services
 from apps.storage import services as storage_services
@@ -1000,6 +1001,12 @@ def voice_autofill(request: HttpRequest) -> HttpResponse:
                     raise ValueError("Describe the information you want to add first.")
                 conversation.append({"type": "user", "content": message[:4000]})
                 current = _json_object(request.POST.get("form_data", "{}"), max_bytes=100_000)
+                if not settings.USE_MOCK_AI:
+                    try:
+                        consume_daily_quota(user, "chat")
+                    except DailyQuotaExceeded:
+                        form_data = current
+                        raise
                 result = ai_services.extract(message, fields, current, conversation[:-1])
                 extracted = result.get("extractedData", {})
                 rejected_fields: list[dict[str, Any]] = []
@@ -1050,6 +1057,8 @@ def voice_autofill(request: HttpRequest) -> HttpResponse:
                 form_data = _json_object(request.POST.get("form_data", "{}"), max_bytes=100_000)
             else:
                 return HttpResponseNotAllowed(["GET", "POST"])
+        except DailyQuotaExceeded as exception:
+            error = str(exception)
         except ai_services.AIProviderError:
             error = (
                 "AI extraction is temporarily unavailable. Your form was not changed. Try again."

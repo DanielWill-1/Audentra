@@ -27,6 +27,11 @@ STATE_FILE = STATE_DIR / "local-supabase.env"
 CREDENTIALS_FILE = STATE_DIR / "local-demo-credentials.txt"
 DEMO_EMAIL = "demo@voiceform.local"
 DEMO_TEMPLATE_ID = "00000000-0000-4000-8000-000000000501"
+DEMO_FIELDS = [
+    {"id": "patient_name", "label": "Patient name", "type": "text", "required": True},
+    {"id": "email", "label": "Email", "type": "email", "required": False},
+    {"id": "reason", "label": "Reason for visit", "type": "text", "required": True},
+]
 
 
 class LocalSetupError(RuntimeError):
@@ -348,30 +353,7 @@ def _provision_demo_data(
                     "Demo patient intake",
                     "healthcare",
                     "Synthetic example. Use fictional values only.",
-                    Jsonb(
-                        {
-                            "fields": [
-                                {
-                                    "id": "patient_name",
-                                    "label": "Patient name",
-                                    "type": "text",
-                                    "required": True,
-                                },
-                                {
-                                    "id": "email",
-                                    "label": "Email",
-                                    "type": "email",
-                                    "required": False,
-                                },
-                                {
-                                    "id": "reason",
-                                    "label": "Reason for visit",
-                                    "type": "text",
-                                    "required": True,
-                                },
-                            ]
-                        }
-                    ),
+                    Jsonb({"fields": DEMO_FIELDS}),
                     user_id,
                 ],
             )

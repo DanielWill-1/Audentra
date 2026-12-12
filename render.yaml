@@ -1,0 +1,44 @@
+# Render Blueprint for the public portfolio demo.
+# Guide: docs/deployment/RENDER_DEPLOY_GUIDE.md
+services:
+  - type: web
+    name: audentra-demo
+    runtime: python
+    plan: free
+    region: singapore # closest Render region to the Tokyo Supabase project
+    branch: main
+    rootDir: migration/django
+    # Free services have no pre-deploy step, so the build also runs the session and
+    # usage-counter migrations. Both only touch the private "django" schema.
+    buildCommand: >-
+      pip install --require-hashes -r requirements-render.txt &&
+      python scripts/build_static_render.py &&
+      python manage.py collectstatic --noinput --settings=config.settings.render &&
+      python manage.py migrate --noinput --database default --settings=config.settings.render
+    startCommand: python scripts/serve_render.py
+    healthCheckPath: /livez
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.render
+      # Render's generated values are 44 characters; this app requires at least 50.
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: DJANGO_DATABASE_URL
+        sync: false
+      - key: DJANGO_SUPABASE_DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      # Set to "false" to switch off every Groq call.
+      - key: P3_SERVICES_ENABLED
+        value: "true"
+      - key: USE_MOCK_AI
+        value: "false"
+      - key: SPEECH_BACKEND
+        value: groq
+      - key: TTS_BACKEND
+        value: groq

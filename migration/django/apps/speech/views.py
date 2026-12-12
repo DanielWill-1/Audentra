@@ -1,13 +1,16 @@
 import json
 import logging
+from typing import cast
 
 from django.conf import settings
 from django.core.exceptions import RequestDataTooBig, TooManyFieldsSent, TooManyFilesSent
 from django.http import HttpRequest, JsonResponse
 from django.http.multipartparser import MultiPartParserError
 
+from apps.accounts.principals import SupabaseUser
 from apps.api.boundary import RequestBodyError, service_boundary
 from apps.api.consent import has_cloud_ai_consent, missing_cloud_ai_consent_response
+from apps.api.quota import DailyQuotaExceeded, consume_daily_quota, quota_response
 
 from .exceptions import SpeechProviderError
 from .services import (
@@ -68,12 +71,16 @@ def transcribe(request: HttpRequest) -> JsonResponse:
     try:
         audio, mime_type, input_contract = _request_audio(request)
         logger.info("p3_service_request endpoint=transcribe input=%s", input_contract)
+        if settings.SPEECH_BACKEND != "mock":
+            consume_daily_quota(cast(SupabaseUser, request.user), "stt")
         transcript = transcribe_audio(audio, mime_type)
         return JsonResponse({"transcript": transcript})
     except RequestBodyError as error:
         return JsonResponse({"error": str(error)}, status=error.status)
     except AudioInputError as error:
         return JsonResponse({"error": str(error)}, status=400)
+    except DailyQuotaExceeded as error:
+        return quota_response(error)
     except SpeechProviderError as error:
         logger.warning("P3 transcription provider failed (%s).", type(error).__name__)
         messages = {
@@ -103,6 +110,8 @@ def synthesize(request: HttpRequest) -> JsonResponse:
     try:
         payload = _read_json(request)
         logger.info("p3_service_request endpoint=tts input=json")
+        if settings.TTS_BACKEND != "mock":
+            consume_daily_quota(cast(SupabaseUser, request.user), "tts")
         result = synthesize_speech(
             payload.get("text"), payload.get("voice"), payload.get("options")
         )
@@ -111,6 +120,8 @@ def synthesize(request: HttpRequest) -> JsonResponse:
         return JsonResponse({"error": str(error)}, status=error.status)
     except TextInputError as error:
         return JsonResponse({"error": str(error)}, status=400)
+    except DailyQuotaExceeded as error:
+        return quota_response(error)
     except SpeechProviderError as error:
         logger.warning("P3 text-to-speech provider failed (%s).", type(error).__name__)
         messages = {

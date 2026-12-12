@@ -1,12 +1,16 @@
 import json
 import logging
+from typing import cast
 
 from django.conf import settings
 from django.core.exceptions import RequestDataTooBig
+from django.db import DatabaseError
 from django.http import HttpRequest, JsonResponse
 
+from apps.accounts.principals import SupabaseUser
 from apps.api.boundary import RequestBodyError, service_boundary
 from apps.api.consent import has_cloud_ai_consent, missing_cloud_ai_consent_response
+from apps.api.quota import DailyQuotaExceeded, consume_daily_quota, quota_response
 from apps.voice import services as voice_services
 
 from .services import AIProviderError, extract
@@ -38,13 +42,17 @@ def extract_data(request: HttpRequest) -> JsonResponse:
 
     logger.info("p3_service_request endpoint=ai_extract input=json")
     try:
+        if not settings.USE_MOCK_AI:
+            consume_daily_quota(cast(SupabaseUser, request.user), "chat")
         result = extract(
             payload.get("userInput"),
             payload.get("formFields"),
             payload.get("currentFormData"),
             payload.get("conversation"),
         )
-    except AIProviderError:
+    except DailyQuotaExceeded as error:
+        return quota_response(error)
+    except (AIProviderError, DatabaseError):
         return JsonResponse({"error": "AI extraction is temporarily unavailable"}, status=503)
     raw_form_fields = payload.get("formFields")
     form_fields = (

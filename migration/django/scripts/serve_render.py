@@ -48,7 +48,12 @@ def main() -> int:
     from django.core.wsgi import get_wsgi_application
     from waitress import serve
 
-    if settings.DEBUG or settings.P3_SERVICES_ENABLED:
+    unlimited = settings.P3_SERVICES_ENABLED and set(settings.AI_DAILY_LIMITS) != {
+        "chat",
+        "stt",
+        "tts",
+    }
+    if settings.DEBUG or unlimited:
         print(json.dumps({"ok": False, "failure": "unsafe_render_settings"}))
         return 2
 

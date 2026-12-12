@@ -9,7 +9,12 @@ from apps.accounts.principals import AnonymousSupabaseUser, SupabaseUser
 from apps.accounts.services.gotrue import AuthServiceError
 from apps.accounts.services.tokens import authenticate_session
 
-from .boundary import SERVICE_PATHS, check_service_boundary
+from .boundary import (
+    SERVICE_PATHS,
+    check_service_boundary,
+    is_public_mode,
+    rate_limit_response,
+)
 
 
 def _error(detail: str, status: int) -> HttpResponse:
@@ -54,4 +59,6 @@ class ServiceCsrfMiddleware(CsrfViewMiddleware):
         )
         if csrf_response is not None:
             return _error("CSRF verification failed", 403)
+        if is_public_mode():
+            return rate_limit_response(f"user:{principal.id}")
         return None

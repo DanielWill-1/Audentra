@@ -53,6 +53,10 @@ The launcher uses the `local-supabase` settings profile and targets the local lo
 
 The local server exposes `/livez` for process health and `/readyz` for database readiness. The status and readiness checks do not indicate production deployment or hosted-service status.
 
+## Deploy the public demo
+
+The [Render deploy guide](docs/deployment/RENDER_DEPLOY_GUIDE.md) covers hosting the portfolio demo for free, including the shared demo login and the daily AI limits.
+
 ## Recent Forms and Activity Log
 
 Dashboard Recent Forms links to the five latest saved records for the signed-in account. The saved-forms page supports bounded paging, exact-record viewing, JSON download, and confirmed deletion. Values such as `false`, `0`, empty strings, and nested JSON remain intact.
