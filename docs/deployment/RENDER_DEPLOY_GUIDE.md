@@ -13,7 +13,9 @@ This login is **public on purpose** and already exists in the hosted Supabase pr
 
 It works **only on the hosted site**. The local app (`start-local.ps1`) has its own database and its own password for the same email, saved in `migration/django/.state/local-demo-credentials.txt`.
 
-Anyone signed in can change the password. To restore the password and the template, run this from the repository root:
+Visitors don't need to type it: **Try Demo** on the site signs them in. To hide that button, set `DEMO_LOGIN_PASSWORD` to an empty value in Render.
+
+The app blocks password changes for this account, but visitors can still edit or delete its template and forms. To restore the password and the template, run this from the repository root:
 
 ```powershell
 cd migration\django
@@ -78,7 +80,7 @@ Then save and redeploy. Compare the service's build command with `render.yaml` t
 ## Check that it works
 
 1. Open `https://<your-service>.onrender.com/readyz`. It should show `"status": "ok"`.
-2. Sign in with the demo account.
+2. Select **Try Demo**, then **Open the demo**.
 3. Open the "Demo patient intake" template in AI voice fill and accept cloud AI processing.
 4. Type "The patient is Ana Rivera, here for a checkup". The name and reason should fill in.
 5. Record a short message, then choose **Speak response**.
@@ -103,6 +105,7 @@ Sign-up is open, so the whole-site limits are what protect your Groq quota. To c
 ## What to expect on the free plan
 
 - The site sleeps after 15 minutes without visitors. The next visit can take about a minute to load, so open it before you show it to someone.
+- Pages with saved data take longer than public pages, because each one waits on the database. Keep the Render service close to it: the Supabase project is in Tokyo and Singapore is Render's nearest region. Render can't move an existing service, so changing region means creating a new one.
 - Render's sleep doesn't affect Supabase's pause. If `/readyz` fails after a quiet week, resume the Supabase project.
 
 ## If something fails

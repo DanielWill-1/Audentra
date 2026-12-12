@@ -1,99 +1,115 @@
-# Audentra / VoiceForm
+# Audentra
 
-Audentra (VoiceForm) is a web application for working with reusable forms and templates, including voice-assisted form filling. The active application is the Django project in [`migration/django/`](../migration/django/). The former React and Express application is archived under [`legacy/`](../legacy/) for reference; it is not part of the active build or runtime.
+**Fill in forms by talking.** Pick a form, say or type your answers in your own words, and Audentra turns them into structured fields that you check and save.
 
-## Project status
+**[Try the live demo](https://audentra.onrender.com/demo)** (no sign-up needed). It runs on free hosting that sleeps when idle, so the first visit can take about a minute.
 
-P9 parity, all five P10 local-first implementation waves, and local P11 legacy retirement are complete within the approved local scope. Django is the repository's sole active application runtime. P11 moved the old app and its build/runtime configuration into `legacy/`, removed the Django-to-React fallback, and retired the old API authentication and transcription paths.
+![A voice form with a short message on the left and the filled-in fields on the right](docs/images/voice-form.png)
 
-The owner accepted the local release candidate. Production deployment, hosted changes, traffic switching, production migrations, and production soak remain deferred. Some device checks are excluded, and the recorded credential follow-ups remain pre-deployment work. See the [P10 release-candidate review](deployment/P10_W5_RELEASE_CANDIDATE_REVIEW.md), [P11 closeout](handoffs/HANDOFF_2026-10-17_P11_LEGACY_RETIREMENT.md), and [migration state](foundation/MIGRATION_STATE.md).
+This is a portfolio project, not a commercial service. Please use made-up details in the demo: every visitor shares the same account.
 
-The Recent Forms and Activity Log feature is now implemented against the local Supabase database. Recent Forms contains saved records only; the personal activity feed captures forms, templates, sharing, reviews, and schedules. The schema was applied locally without resetting existing data. The implementation record and limits are in the [feature plan](features/ACTIVITY_RECENT_FORMS_IMPLEMENTATION_PLAN.md) and [local closeout](features/ACTIVITY_RECENT_FORMS_CLOSEOUT_2026-10-17.md); hosted migrations and deployment remain deferred.
+## What it does
 
-## Active technology stack
+- **Voice and chat filling.** Record or type an answer. The AI fills the matching fields, asks about anything missing, and can read its replies aloud.
+- **You stay in control.** Nothing is saved until you review the draft and select Save.
+- **Templates.** Build your own forms, share them with other accounts, and collect reviews.
+- **Saved forms.** Browse, open, download as JSON, or delete what you saved.
+- **Activity log and scheduler.** See your recent changes and plan form-related events.
 
-| Area | Technology | Use |
-| --- | --- | --- |
-| Language and runtime | Python 3.12.10 managed with `uv`; dependencies locked in `uv.lock` | Active server application and dependency environment |
-| Web framework | Django 5.2.18 | Routes, server-rendered pages, sessions, CSRF, and application services |
-| Page interface | Django templates, HTMX 2.0.8, JavaScript, Tailwind CSS 3 | HTML-first interface and interactions; Tailwind CSS is compiled with the pinned standalone CLI |
-| HTTP server and static files | Waitress 3.0.2, WhiteNoise 6.12.0 | Single-process WSGI serving and collected static assets |
-| Identity | Supabase Auth through the official Python SDK | Identity is verified server-side; Django owns the browser session and CSRF boundary |
-| Application data | Supabase PostgreSQL, `psycopg` 3, and row-level security | Application records use the restricted `django_data` role; Django session state uses the separate `django_app` role/schema |
-| Local services | Supabase CLI and Docker Desktop | Loopback-only PostgreSQL and Auth for local development |
-| Optional speech and AI | Groq adapters for chat extraction, speech-to-text and text-to-speech | Provider use depends on private configuration and user consent; mock modes are the defaults when real providers are not configured |
-| Development checks | pytest, Ruff, mypy | Regression tests, linting, and static type checks |
+## How it works
 
-The current UI is served by Django. React, Vite, Express, npm manifests, and their former workflow are retained only in `legacy/` and are not used to start the active application.
+```mermaid
+flowchart LR
+    B[Browser] -->|pages, audio, chat| D[Django app]
+    D -->|speech to text, chat, text to speech| G[Groq]
+    D -->|sign-in| A[Supabase Auth]
+    D -->|forms and templates| P[(Supabase Postgres)]
+```
 
-## Start the app locally
+The browser only talks to Django. API keys and login tokens stay on the server, and Postgres row-level security keeps each account's saved forms separate.
 
-### Requirements
+| Part | Built with |
+|---|---|
+| Web app | Python 3.12, Django 5.2, HTMX, Tailwind CSS |
+| Data and sign-in | Supabase (Postgres and Auth) |
+| AI | Groq: GPT-OSS 120B for chat, Whisper for speech to text, Orpheus for text to speech |
+| Hosting | Render (free plan), Waitress, WhiteNoise |
+| Checks | pytest, Ruff, mypy |
 
-- Windows with PowerShell
-- `uv` installed and available on `PATH`
-- Supabase CLI installed and available as `supabase.cmd`
-- Docker Desktop running
+## Run it locally
 
-From the repository root, run:
+The launcher is a Windows PowerShell script. You need:
+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which also installs the right Python version
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), running
+- [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
+
+From the repository root:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\start-local.ps1
 ```
 
-The launcher prepares the pinned Python environment and locked dependencies when needed, starts local Supabase, applies pending Supabase migrations without a reset, provisions the synthetic demo account on first setup, builds Tailwind CSS, applies Django migrations to the local default database, collects static files, checks local configuration, and starts Waitress.
+Open <http://127.0.0.1:8000> and select **Try Demo**. Press **Ctrl+C** to stop the server.
 
-Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) after the server starts. The generated local demo login is stored in the ignored file `migration/django/.state/local-demo-credentials.txt`. Stop the foreground server with **Ctrl+C**. If port 8000 is busy, choose another loopback port:
+The first run takes a few minutes because it downloads everything and sets up a local database. Local data stays on your computer and is separate from the live site. If port 8000 is busy, add `-Port 8001`.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\start-local.ps1 -Port 8001
+To sign in by hand, use the email and password in `migration/django/.state/local-demo-credentials.txt`. The local password is different from the live one.
+
+### Turn on real AI
+
+Without a key, the app uses canned sample answers. For real ones, create a free key in the [Groq console](https://console.groq.com/keys) and put these lines in `migration/django/.env`:
+
+```ini
+GROQ_API_KEY=your-key
+P3_SERVICES_ENABLED=true
+USE_MOCK_AI=false
+SPEECH_BACKEND=groq
+TTS_BACKEND=groq
 ```
 
-The launcher uses the `local-supabase` settings profile and targets the local loopback database/Auth services. It does not reset local database contents or modify hosted services. First-time setup may download the managed Python, Python dependencies, and pinned Tailwind executable. For recovery, database reset instructions, provider setup, and troubleshooting, see the [P10 local runbook](deployment/P10_LOCAL_RUNBOOK.md).
+Restart the app afterwards. Spoken replies also need you to accept the voice model's terms once, in the [Groq playground](https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english). Never commit `.env`.
 
-The local server exposes `/livez` for process health and `/readyz` for database readiness. The status and readiness checks do not indicate production deployment or hosted-service status.
+### If something goes wrong
 
-## Deploy the public demo
+| Problem | Fix |
+|---|---|
+| "uv is required" or "Supabase CLI is required" | Install it, then open a new terminal |
+| Supabase does not start | Start Docker Desktop and wait until it is ready |
+| The demo login is rejected | Use the local password from the file above, not the live one |
+| Anything else | See the [local runbook](docs/deployment/P10_LOCAL_RUNBOOK.md) |
 
-The [Render deploy guide](docs/deployment/RENDER_DEPLOY_GUIDE.md) covers hosting the portfolio demo for free, including the shared demo login and the daily AI limits.
+## Run the checks
 
-## Recent Forms and Activity Log
+```powershell
+cd migration\django
+$env:UV_PROJECT_ENVIRONMENT = '.venv-p2'
+uv run --locked pytest
+uv run --locked ruff check .
+uv run --locked mypy config apps
+```
 
-Dashboard Recent Forms links to the five latest saved records for the signed-in account. The saved-forms page supports bounded paging, exact-record viewing, JSON download, and confirmed deletion. Values such as `false`, `0`, empty strings, and nested JSON remain intact.
+The tests use an in-memory database and never contact Supabase or Groq.
 
-Activity Log renders database events for forms, templates, sharing, reviews, and schedules. Search, category, and UTC date filters run on the server; history removal deletes only the activity row. The feed is private to the account that performed the action. Activity metadata carries only safe labels and bounded change/status/role facts; it does not include form answers, review comments, schedule descriptions, attendee values, or voice transcripts.
+If you change a dependency in `pyproject.toml`, run `uv lock` and then refresh the file that Render installs from:
 
-The first release does not save unfinished drafts or resume forms. See the [implementation plan](features/ACTIVITY_RECENT_FORMS_IMPLEMENTATION_PLAN.md), [local PostgreSQL and application acceptance record](features/ACTIVITY_RECENT_FORMS_CLOSEOUT_2026-10-17.md), and the [local runbook](deployment/P10_LOCAL_RUNBOOK.md) for behavior, schema migrations, checks, and remaining deployment boundary.
+```powershell
+uv export --locked --no-dev --no-emit-project --format requirements.txt --output-file requirements-render.txt
+```
 
-## Legacy application and retained evidence
+## Deploy it
 
-The `legacy/` directory preserves the former React/TypeScript/Vite client, Express API, npm manifests and lockfile, frontend build configuration, draft static pages, old Node scripts, former CI workflow, and original README. It is an archive for source inspection and historical comparisons; the Django application does not proxy to it or load it at runtime.
+The [Render guide](docs/deployment/RENDER_DEPLOY_GUIDE.md) covers free hosting, the demo account and the daily AI limits.
 
-Historical screenshots, design references, route-parity evidence, database migration history, and phase reports remain in their existing folders. The root `node_modules/` directory may remain as an ignored local dependency cache; it is not tracked or used by Django.
+## Find your way around
 
-## Repository map
+| Path | What is there |
+|---|---|
+| `migration/django/` | The app: code, templates, static files and tests |
+| `supabase/` | Database migrations and access rules |
+| `start-local.ps1` | Starts everything locally |
+| `render.yaml` | Render hosting setup |
+| `docs/` | Guides, plus notes from earlier development |
+| `legacy/` | The first version (React and Express), kept for reference and not used |
 
-| Path | Contents |
-| --- | --- |
-| [`start-local.ps1`](../start-local.ps1) | One-command Windows launcher for the local application |
-| [`migration/django/`](../migration/django/) | Active Django project, templates, static assets, services, and tests |
-| [`legacy/`](../legacy/) | Archived React/Vite/Express application and former build/runtime files |
-| [`supabase/`](../supabase/) | Supabase configuration, migrations, bootstrap SQL, seed data, and RLS checks |
-| [`docs/deployment/`](deployment/) | Local operation, release-candidate, rollback, and deployment runbooks |
-| [`docs/features/`](features/) | Feature plans and implementation closeouts |
-| [Local LLM roadmap](features/AI_LOCAL_LLM_ROADMAP.md) | Local model plan and low-resource/cloud alternatives |
-| [`docs/parity/`](parity/) | Route parity reports, acceptance records, and comparison evidence |
-| [`page-screenshots/`](../page-screenshots/) | Retained design and historical route screenshots |
-| [`MIGRATION_PLAN.md`](foundation/MIGRATION_PLAN.md), [`MIGRATION_STATE.md`](foundation/MIGRATION_STATE.md) | Phase scope, decisions, and current migration status |
-
-## Configuration and data safety
-
-- Keep private provider settings in the ignored `migration/django/.env`; never commit API keys, database URLs, or service-role keys.
-- The local launch profile uses generated, ignored files under `migration/django/.state/` and validates loopback Supabase endpoints before setup.
-- The demo account and patient-intake template contain synthetic data. Use fictional information for local reviews.
-- Cloud AI requests are optional and require the app's consent flow. Provider retention and configuration limits are documented in the [P10 review](deployment/P10_W3_PRIVACY_SECURITY_REVIEW.md) and local runbook.
-- Do not treat a successful local launch as authorization or readiness to deploy. Production host, external secrets, hosted changes, and soak require a later owner decision.
-
-## Development references
-
-The [Django project README](../migration/django/README.md) documents the application internals and development checks. The [local runbook](deployment/P10_LOCAL_RUNBOOK.md) has manual setup steps and recovery instructions. The [deployment runbook](deployment/P10_DEPLOYMENT_RUNBOOK.md) records the deferred production architecture and its controls.
+See [TODO.md](TODO.md) for what is next.
