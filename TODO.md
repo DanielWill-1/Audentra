@@ -15,10 +15,20 @@
 - [ ] Offer to copy guest forms into a new account after sign-up.
 - [ ] Remove the shared demo account, its banner and `setup_render_demo.py`.
 
+## Then: private templates
+
+**Today:** new templates are visible to everyone signed in. An owner can already hide one, but only through "Make hidden" in its **...** menu or the Visibility field, which is easy to miss.
+
+- [ ] Make new templates private by default.
+- [ ] Add a clear Private / Public switch on each template card.
+- [ ] Show a Private or Public badge on every template, including on the dashboard and the "Fill a form" page.
+- [ ] Ask for confirmation before making a template public.
+- [ ] Test that a private template can't be opened by another account, even with its direct link.
+
 ## Small things
 
 - [ ] Hide or delete the test templates "tstttt" and "testing" on the live site. They are marked visible, so every visitor sees them.
-- [ ] Add a `LICENSE` file. The home page says "Apache 2.0 / MIT" and `/open` shows Apache 2.0, but the repository has no license file.
+- [ ] Make the site match the MIT license. The home page says "Apache 2.0 / MIT" and `/open` shows the Apache 2.0 text.
 - [ ] Dashboard settings (language, sensitivity, response pace, industry) are saved in the browser but change nothing. Connect them or remove them.
 - [ ] Help Center shows invented ratings, view counts and dates. Replace them with real content or remove them.
 - [ ] Try recording on a real phone.

@@ -113,3 +113,7 @@ The [Render guide](docs/deployment/RENDER_DEPLOY_GUIDE.md) covers free hosting, 
 | `legacy/` | The first version (React and Express), kept for reference and not used |
 
 See [TODO.md](TODO.md) for what is next.
+
+## License
+
+[MIT](LICENSE)
