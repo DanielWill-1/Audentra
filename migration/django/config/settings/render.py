@@ -64,12 +64,11 @@ if not public_host or not any(
 
 csrf_origins: set[str] = set()
 for raw_origin in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(","):
-    if not raw_origin.strip():
-        continue
+    # Skip anything that is not an HTTPS origin, such as a value copied from a local .env.
+    # Skipping only narrows trust, and the public origin is always added below.
     origin = _https_origin(raw_origin)
-    if origin is None:
-        raise ImproperlyConfigured("DJANGO_CSRF_TRUSTED_ORIGINS must contain HTTPS origins.")
-    csrf_origins.add(origin)
+    if origin is not None:
+        csrf_origins.add(origin)
 csrf_origins.add(public_origin)
 
 

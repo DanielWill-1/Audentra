@@ -11,9 +11,12 @@ This puts the portfolio demo online for free: Render runs the app, Supabase stor
 
 This login is **public on purpose** and already exists in the hosted Supabase project, with a "Demo patient intake" template. Everyone who uses it shares the same saved forms and the same daily limits, so enter fictional data only.
 
-Anyone signed in can change the password. To restore the password and the template, run this from `migration/django`:
+It works **only on the hosted site**. The local app (`start-local.ps1`) has its own database and its own password for the same email, saved in `migration/django/.state/local-demo-credentials.txt`.
+
+Anyone signed in can change the password. To restore the password and the template, run this from the repository root:
 
 ```powershell
+cd migration\django
 $env:UV_PROJECT_ENVIRONMENT = '.venv-p2'
 uv run --locked python scripts/setup_render_demo.py --hosted
 ```
@@ -49,6 +52,28 @@ It needs `SUPABASE_TEST_ADMIN_KEY` in your private `.env`. Keep that key off Ren
 4. Create the Blueprint and wait for the service to show **Live**.
 
 You don't need to set the site address. The app reads it from Render.
+
+## If you already have a Render service
+
+`render.yaml` applies only to services created as a Blueprint. For one you created by hand, open it in Render, go to **Environment**, and set these yourself:
+
+| Variable | Value |
+|---|---|
+| `DJANGO_DATABASE_URL` | Same name in `.env`; must contain `pooler.supabase.com` |
+| `DJANGO_SUPABASE_DATABASE_URL` | Same name in `.env`; must contain `pooler.supabase.com` |
+| `GROQ_API_KEY` | Same name in `.env` |
+| `P3_SERVICES_ENABLED` | `true` |
+| `USE_MOCK_AI` | `false` |
+| `SPEECH_BACKEND` | `groq` |
+| `TTS_BACKEND` | `groq` |
+
+To copy a value without displaying it, run this from the repository root and change the name as needed:
+
+```powershell
+((Select-String -Path migration\django\.env -Pattern '^DJANGO_DATABASE_URL=').Line -split '=', 2)[1].Trim('"', "'", ' ') | Set-Clipboard
+```
+
+Then save and redeploy. Compare the service's build command with `render.yaml` too, because the daily limits need its `migrate` step on a new database.
 
 ## Check that it works
 
@@ -91,4 +116,6 @@ Sign-up is open, so the whole-site limits are what protect your Groq quota. To c
 | "The response is too long or cannot be spoken by this voice" | Accept the Orpheus terms (see "Before you start") |
 | "Speech provider authentication failed" | The Groq key was revoked or mistyped |
 | "has reached today's ... limit" | The daily limit is working; wait for midnight UTC or raise it |
-| The demo login is rejected | Run the reset command above |
+| Pages load but signing in gives a 500 | The database is unreachable; check `/readyz` and the two rows above |
+| The demo login is rejected on the hosted site | Run the reset command above |
+| The demo login is rejected locally | Use the local password (see "Demo account") |

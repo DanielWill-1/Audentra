@@ -125,6 +125,7 @@ def render_settings(**extra: str) -> subprocess.CompletedProcess[str]:
         "SPEECH_BACKEND",
         "TTS_BACKEND",
         "AI_DAILY_LIMITS",
+        "CSRF_TRUSTED_ORIGINS",
     )
     database = "postgresql://{}:x@db.example.supabase.co:5432/postgres?sslmode=require"
     environment = {
@@ -170,3 +171,13 @@ def test_render_profile_enables_limited_services_and_has_an_off_switch() -> None
 
     invalid = render_settings(DEMO_CHAT_PER_SITE="-1")
     assert invalid.returncode != 0 and "DEMO_CHAT_PER_SITE" in invalid.stderr
+
+
+def test_render_profile_ignores_local_csrf_origins() -> None:
+    copied = render_settings(
+        DJANGO_CSRF_TRUSTED_ORIGINS="http://127.0.0.1:8000, *,https://www.example.test"
+    )
+    assert json.loads(copied.stdout)["CSRF_TRUSTED_ORIGINS"] == [
+        "https://demo.onrender.com",
+        "https://www.example.test",
+    ]
